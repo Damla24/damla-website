@@ -18,13 +18,28 @@
     </div>
   </header>
   <main class="wrap">
-    <section class="hero" aria-labelledby="welcome">
-      <div class="hero-copy">
-        <h1 id="welcome">Merhaba, ben Damla.</h1>
-        <p>Web geliştirmeyi öğreniyor, basketbol oynuyor ve kedilerle vakit geçirmeyi seviyorum.</p>
-        <a class="button" href="galery.html">Galeriyi keşfet</a>
+    <!-- Kaydırmaya bağlı kapak bölümü -->
+    <section class="hero-scroll" aria-labelledby="welcome">
+      <div class="hero-sticky">
+        <!-- Kapak videosu: masaüstünde kaydırmayla, mobilde otomatik döngüyle oynar -->
+        <video class="hero-video" muted playsinline preload="auto" poster="resimler/Şimdi_maskotu_referans_görsel_olarak_ded30a17_2K.jpg">
+          <source src="videolar/Animate_2D_cartoon_character_e243343d.mp4" type="video/mp4">
+        </video>
+        <!-- Hareketi azaltmayı seçen kullanıcılar için statik kapak görseli -->
+        <img class="hero-fallback" src="resimler/Şimdi_maskotu_referans_görsel_olarak_ded30a17_2K.jpg" alt="Dizüstü bilgisayar başında çalışan maskot">
+        <!-- Videonun üstünde sırayla görünüp kaybolan üç kapak metni -->
+        <div class="hero-overlay">
+          <div class="hero-step hero-step-1">
+            <h1 id="welcome">Merhaba, ben Damla.</h1>
+          </div>
+          <div class="hero-step hero-step-2">
+            <p>Web geliştirmeyi öğreniyor, basketbol oynuyor ve kedilerle vakit geçirmeyi seviyorum.</p>
+          </div>
+          <div class="hero-step hero-step-3">
+            <a class="button" href="galery.html">Galeriyi keşfet</a>
+          </div>
+        </div>
       </div>
-      <img src="resimler/Şimdi_maskotu_referans_görsel_olarak_ded30a17_2K.jpg" alt="Dizüstü bilgisayar başında çalışan maskot">
     </section>
     <section class="section" aria-labelledby="interests">
       <h2 id="interests">İlgi alanlarım</h2>
@@ -59,5 +74,104 @@
       <p>Maskot görselleri yapay zekâyla üretildi.</p>
     </div>
   </footer>
+  <!-- GSAP 3 ve ScrollTrigger eklentileri (jsDelivr CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+  <script>
+    // ScrollTrigger eklentisini kaydet
+    gsap.registerPlugin(ScrollTrigger);
+
+    (function () {
+      const heroSection = document.querySelector('.hero-scroll');
+      const video = heroSection && heroSection.querySelector('.hero-video');
+      const steps = heroSection ? gsap.utils.toArray('.hero-step') : [];
+      if (!heroSection || !video) return;
+
+      const mobileQuery = window.matchMedia('(max-width: 767px)');
+      const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let heroTrigger = null;
+      let textTimeline = null;
+
+      // Metinlerin kaydırma ilerlemesine göre sırayla görünüp kaybolmasını hazırla
+      function buildTextTimeline() {
+        const tl = gsap.timeline({ paused: true });
+        tl.set(steps[0], { autoAlpha: 1, y: 0 }, 0)
+          .set([steps[1], steps[2]], { autoAlpha: 0, y: 12 }, 0)
+          .to(steps[0], { autoAlpha: 0, y: -12, duration: 0.1, ease: 'none' }, 0.22)
+          .to(steps[1], { autoAlpha: 1, y: 0, duration: 0.1, ease: 'none' }, 0.32)
+          .to(steps[1], { autoAlpha: 0, y: -12, duration: 0.1, ease: 'none' }, 0.58)
+          .to(steps[2], { autoAlpha: 1, y: 0, duration: 0.1, ease: 'none' }, 0.67)
+          .to(steps[2], { autoAlpha: 0, y: -12, duration: 0.09, ease: 'none' }, 0.90)
+          .to({}, { duration: 0.01 }, 0.99);
+        return tl;
+      }
+
+      // Masaüstünde video hazır olunca kaydırma tetikleyicisini oluştur
+      function createScrollVideo() {
+        if (mobileQuery.matches || reducedQuery.matches || heroTrigger) return;
+        video.pause();
+        textTimeline = buildTextTimeline();
+        textTimeline.progress(0);
+
+        heroTrigger = ScrollTrigger.create({
+          trigger: heroSection,
+          start: 'top top',
+          end: 'bottom bottom',
+          scrub: true,
+          onUpdate: function (self) {
+            if (Number.isFinite(video.duration) && video.duration > 0) {
+              video.currentTime = self.progress * video.duration;
+            }
+            if (textTimeline) {
+              textTimeline.progress(self.progress);
+            }
+          }
+        });
+      }
+
+      // Ekran boyutu ve hareket tercihine göre kapak davranışını güncelle
+      function updateHeroMode() {
+        if (heroTrigger) {
+          heroTrigger.kill();
+          heroTrigger = null;
+        }
+        if (textTimeline) {
+          textTimeline.kill();
+          textTimeline = null;
+        }
+        gsap.set(steps, { clearProps: 'all' });
+
+        if (reducedQuery.matches) {
+          video.pause();
+          video.autoplay = false;
+          video.loop = false;
+          return;
+        }
+
+        if (mobileQuery.matches) {
+          video.muted = true;
+          video.loop = true;
+          video.autoplay = true;
+          video.play().catch(function () {});
+          return;
+        }
+
+        // Masaüstünde ilk metin dışında diğerlerini hemen gizle
+        gsap.set(steps[0], { autoAlpha: 1, y: 0 });
+        gsap.set([steps[1], steps[2]], { autoAlpha: 0, y: 12 });
+        video.autoplay = false;
+        video.loop = false;
+        if (video.readyState >= 1) {
+          createScrollVideo();
+        } else {
+          video.addEventListener('loadedmetadata', createScrollVideo, { once: true });
+        }
+      }
+
+      updateHeroMode();
+      mobileQuery.addEventListener('change', updateHeroMode);
+      reducedQuery.addEventListener('change', updateHeroMode);
+    })();
+  </script>
 </body>
 </html>
